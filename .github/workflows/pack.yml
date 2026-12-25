@@ -1,0 +1,55 @@
+name: pack-dependencies
+
+# Run by hand after the pin of categorification-lean changes.  Saves the compiled modules that this project
+# imports in the release `build-cache`, starting from categorification-lean's own published build, and then
+# starts `check`, which uses them.
+on: workflow_dispatch
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Check out the dependencies
+        run: lake env true
+      - name: Download the full build, without the setup.json files
+        run: |
+          set -euo pipefail
+          rev=$(git -C .lake/packages/Categorification rev-parse HEAD)
+          mkdir "$RUNNER_TEMP/full" && cd "$RUNNER_TEMP/full"
+          gh release download build-cache -R apellis/categorification-lean -p "build-$rev*"
+          sha256sum -c "build-$rev.sha256"
+          cat build-"$rev".tar.zst.* | zstd -dc | tar -xf - -C "$GITHUB_WORKSPACE/.lake/packages" --exclude='*.setup.json'
+          df -h .
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Compile the lie-lean modules that categorification-lean does not import
+        run: |
+          lake exe cache get
+          lake build LieLean.GroupTheory.Coxeter.Hecke.Presentation
+          df -h .
+      - name: Pack the modules this project imports
+        run: python3 -I scripts/pack-dependencies.py "$RUNNER_TEMP/packed"
+      - name: Save them in the release
+        run: |
+          gh release view build-cache -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create build-cache -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Compiled dependencies" \
+              --notes "The compiled modules of categorification-lean, lie-lean and string-diagrams-lean that this project imports.  scripts/fetch-dependencies.sh installs them."
+          gh release upload build-cache -R "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP"/packed/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Start the check
+        run: gh workflow run check.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}

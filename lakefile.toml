@@ -1,0 +1,31 @@
+name = "KleshchevMartin"
+defaultTargets = ["KleshchevMartin", "BrundanKleshchev", "KleshchevMartinConjecture"]
+
+[leanOptions]
+warningAsError = true
+
+# Pins are deliberate; bump them only in a commit of their own.
+[[require]]
+name = "Categorification"
+git = "https://github.com/apellis/categorification-lean.git"
+rev = "0fe8f474ce4b9ac61a9ebc23090ad79b435394e6"
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "v4.34.1"
+
+# Theorem A and its converse.
+[[lean_lib]]
+name = "KleshchevMartin"
+roots = ["KleshchevMartin"]
+
+# The Brundan–Kleshchev isomorphism at level one.  Independent of `KleshchevMartin`.
+[[lean_lib]]
+name = "BrundanKleshchev"
+roots = ["BrundanKleshchev"]
+
+# The conjecture for symmetric groups and Hecke algebras, from the two libraries above.
+[[lean_lib]]
+name = "KleshchevMartinConjecture"
+roots = ["KleshchevMartinConjecture"]
